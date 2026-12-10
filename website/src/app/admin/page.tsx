@@ -16,6 +16,7 @@ export default function AdminPage() {
   const adminEmail = process.env.NEXT_PUBLIC_ADMIN_EMAIL;
   
   const [activeView, setActiveView] = useState("overview");
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (!loading) {
@@ -65,15 +66,25 @@ export default function AdminPage() {
       <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 
-      <div style={{ display: "flex", flexDirection: "row", height: "100vh", width: "100%", overflow: "hidden" }}>
+      <div style={{ display: "flex", flexDirection: "row", height: "100dvh", width: "100%", overflow: "hidden" }}>
         <AdminSidebar 
           activeView={activeView} 
-          onNavigate={setActiveView} 
+          onNavigate={setActiveView}
+          isOpen={mobileSidebarOpen}
+          onClose={() => setMobileSidebarOpen(false)}
         />
 
         <div className="main-wrapper">
           <header className="header">
-            <div style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: "12px" }}>
+            <button
+              className="mobile-menu-btn"
+              onClick={() => setMobileSidebarOpen(true)}
+              aria-label="Open menu"
+            >
+              <i className="fas fa-bars"></i>
+            </button>
+
+            <div className="admin-back-header" style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: "12px" }}>
                <button 
                 onClick={() => router.push("/dashboard")}
                 className="btn btn-outline"
@@ -84,7 +95,7 @@ export default function AdminPage() {
             </div>
 
             {/* Admin Profile */}
-            <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
               <ThemeToggle />
               <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 600, fontSize: "14px" }}>
                 {user.photoURL ? (
@@ -98,7 +109,7 @@ export default function AdminPage() {
                     {userInitial}
                   </div>
                 )}
-                {user.displayName || "Admin"}
+                <span className="admin-name-label">{user.displayName || "Admin"}</span>
               </div>
               <button
                 onClick={signOutUser}

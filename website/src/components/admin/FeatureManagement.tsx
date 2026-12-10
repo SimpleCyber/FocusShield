@@ -86,7 +86,7 @@ export default function FeatureManagement() {
     <div style={{ display: "flex", flexDirection: "column", gap: "32px", marginTop: "24px" }}>
       {/* Website Features */}
       <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "20px" }}>
           <div>
             <h2 style={{ fontSize: "20px", fontWeight: 700 }}>Website Feature Management</h2>
             <p className="page-desc" style={{ marginBottom: 0 }}>Control what users see on the dashboard.</p>
@@ -94,7 +94,7 @@ export default function FeatureManagement() {
           {saving && <span style={{ fontSize: "12px", color: "var(--primary)", fontWeight: 600 }}>Saving...</span>}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: "16px" }}>
           {websiteFeatures.map((f) => (
             <div key={f.id} className="setting-item" style={{ background: "var(--bg-main)", padding: "16px", borderRadius: "12px", border: "1px solid var(--border)" }}>
               <div className="setting-info">
@@ -119,14 +119,14 @@ export default function FeatureManagement() {
 
       {/* Extension Features */}
       <div className="card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "20px" }}>
           <div>
             <h2 style={{ fontSize: "20px", fontWeight: 700 }}>Chrome Extension Feature Management</h2>
             <p className="page-desc" style={{ marginBottom: 0 }}>Control internal extension logic and visibility.</p>
           </div>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 260px), 1fr))", gap: "16px" }}>
           {extensionFeatures.map((f) => (
             <div key={f.id} className="setting-item" style={{ background: "var(--bg-main)", padding: "16px", borderRadius: "12px", border: "1px solid var(--border)" }}>
               <div className="setting-info">

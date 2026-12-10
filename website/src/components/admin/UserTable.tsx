@@ -83,7 +83,7 @@ export default function UserTable() {
                   <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>@{user.username}</div>
                 </div>
               </div>
-              <div style={{ color: "var(--text-muted)", fontSize: "13px" }}>{user.email}</div>
+              <div style={{ color: "var(--text-muted)", fontSize: "13px", overflowWrap: "anywhere" }}>{user.email}</div>
               <div>
                 <span className={`badge ${user.plan === "unlimited" || user.plan === "premium" ? "badge-active" : "badge-inactive"}`}>
                   {user.plan || "free"}
