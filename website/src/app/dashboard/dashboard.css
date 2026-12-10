@@ -1130,34 +1130,34 @@ input:checked + .slider:before {
 
 /* Usage Limit Desktop Layout */
 .usage-table-header {
-    display: flex;
+    display: grid;
+    grid-template-columns: 35% 30% 22% 13%;
     align-items: center;
+    padding: 14px 24px;
 }
 .usage-row {
+    display: grid;
+    grid-template-columns: 35% 30% 22% 13%;
+    align-items: center;
     padding: 20px 24px;
 }
 .usage-col-site {
-    width: 35%;
+    width: auto;
     min-width: 0;
 }
 .usage-col-progress {
-    width: 30%;
+    width: auto;
     padding: 0 20px;
 }
 .usage-controls-row {
-    width: 35%;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
+    display: contents;
 }
 .usage-col-limit {
-    flex: 1;
     display: flex;
     justify-content: center;
+    white-space: nowrap;
 }
 .usage-col-actions {
-    width: 40%;
     text-align: right;
 }
 
@@ -1312,6 +1312,7 @@ input:checked + .slider:before {
     }
 
     .usage-row {
+        display: flex !important;
         flex-direction: column !important;
         align-items: stretch !important;
         gap: 14px;
