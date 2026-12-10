@@ -161,9 +161,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         setUser(authUser);
         syncAuthToExtension(authUser);
+        document.cookie = "fs_auth=1; path=/; max-age=2592000; SameSite=Lax";
       } else {
         setUser(null);
         syncAuthToExtension(null);
+        document.cookie = "fs_auth=; path=/; max-age=0; SameSite=Lax";
       }
       setLoading(false);
     });
@@ -202,6 +204,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutUser = async () => {
     syncAuthToExtension(null);
+    document.cookie = "fs_auth=; path=/; max-age=0; SameSite=Lax";
     await firebaseSignOut(auth);
   };
 
