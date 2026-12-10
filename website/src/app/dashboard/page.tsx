@@ -209,7 +209,7 @@ export default function DashboardPage() {
       <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet" />
       <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
 
-      <div style={{ display: "flex", flexDirection: "row", height: "100vh", width: "100%", overflow: "hidden" }}>
+      <div className="dashboard-shell" style={{ display: "flex", flexDirection: "row", height: "100dvh", width: "100%", overflow: "hidden" }}>
         <Sidebar
           activeView={activeView}
           onNavigate={setActiveView}
@@ -243,7 +243,9 @@ export default function DashboardPage() {
             <button className="btn-premium premium-element" style={{ width: "auto" }}>Go Unlimited</button>
           )}
 
-          <ThemeToggle />
+          <div className="desktop-theme-toggle">
+            <ThemeToggle />
+          </div>
 
           {/* User info + Sign Out */}
           <div style={{ position: "relative" }}>
@@ -263,7 +265,7 @@ export default function DashboardPage() {
                     {userInitial}
                   </div>
                 )}
-                <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+                <div className="profile-name-col" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
                   <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-main)", display: "flex", alignItems: "center", gap: "6px" }}>
                     {user.displayName || "User"}
                     <i className={`fas fa-chevron-${showProfileDetails ? 'up' : 'down'}`} style={{ fontSize: "10px", color: "var(--text-muted)" }}></i>
@@ -273,9 +275,13 @@ export default function DashboardPage() {
             )}
 
             {showProfileDetails && (
-              <div style={{ position: "absolute", top: "100%", right: 0, marginTop: "8px", background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", boxShadow: "0 10px 25px rgba(0,0,0,0.1)", padding: "16px", minWidth: "200px", zIndex: 100, display: "flex", flexDirection: "column", gap: "4px" }}>
+              <div style={{ position: "absolute", top: "100%", right: 0, marginTop: "8px", background: "var(--bg-card)", border: "1px solid var(--border)", borderRadius: "12px", boxShadow: "0 10px 25px rgba(0,0,0,0.15)", padding: "16px", minWidth: "220px", zIndex: 100, display: "flex", flexDirection: "column", gap: "4px" }}>
                 <span style={{ fontSize: "14px", fontWeight: 700, color: "var(--text-main)" }}>{user.displayName || "User"}</span>
-                <span style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "12px" }}>{user.email}</span>
+                <span style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "10px", wordBreak: "break-all" }}>{user.email}</span>
+                <div className="mobile-theme-in-dropdown">
+                  <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-main)" }}>Theme</span>
+                  <ThemeToggle />
+                </div>
                 <div style={{ height: "1px", background: "var(--border)", marginBottom: "8px" }}></div>
                 <button
                   onClick={signOutUser}

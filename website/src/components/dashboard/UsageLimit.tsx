@@ -89,8 +89,8 @@ function CustomSelect({ value, onChange, options }: { value: number; onChange: (
         style={{
           position: 'absolute',
           top: 'calc(100% + 6px)',
-          left: '50%',
-          transform: `translateX(-50%) ${isOpen ? 'translateY(0)' : 'translateY(-8px)'}`,
+          left: 0,
+          transform: isOpen ? 'translateY(0)' : 'translateY(-8px)',
           width: '180px',
           background: 'var(--bg-card)',
           borderRadius: '12px',
@@ -270,11 +270,11 @@ export default function UsageLimit({ isAdminUnlocked, showUpgrade, onOpenModal }
       </div>
       
       <div className="table-container">
-        <div className="table-header">
-          <div style={{ width: "35%" }}>Website</div>
-          <div style={{ width: "30%", textAlign: "center" }}>Progress / Time Remaining</div>
-          <div style={{ width: "20%", textAlign: "center" }}>Daily Limit</div>
-          <div style={{ width: "15%", textAlign: "right" }}>Actions</div>
+        <div className="table-header usage-table-header">
+          <div className="usage-col-site">Website</div>
+          <div className="usage-col-progress" style={{ textAlign: "center" }}>Progress / Time Remaining</div>
+          <div className="usage-col-limit" style={{ textAlign: "center" }}>Daily Limit</div>
+          <div className="usage-col-actions" style={{ textAlign: "right" }}>Actions</div>
         </div>
         <div id="usage-list-container">
           {usageLimits.length === 0 ? (
@@ -292,18 +292,18 @@ export default function UsageLimit({ isAdminUnlocked, showUpgrade, onOpenModal }
             const isOverLimit = progress >= 100;
 
             return (
-              <div className="table-row" key={`usage-${item.domain}-${index}`} style={{ padding: "20px 24px" }}>
-                <div className="item-info" style={{ width: "35%" }}>
+              <div className="table-row usage-row" key={`usage-${item.domain}-${index}`}>
+                <div className="item-info usage-col-site">
                   <div className="item-icon" style={{ background: "#f8fafc", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                     <img src={`https://www.google.com/s2/favicons?domain=${item.domain}&sz=64`} onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }} alt="" />
                   </div>
-                  <div className="item-details">
-                    <span className="item-domain" style={{ fontWeight: 700, fontSize: "15px" }}>{item.domain}</span>
+                  <div className="item-details" style={{ minWidth: 0 }}>
+                    <span className="item-domain" style={{ fontWeight: 700, fontSize: "15px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.domain}</span>
                     <span className="item-type" style={{ fontSize: "12px" }}>Tracking active</span>
                   </div>
                 </div>
 
-                <div style={{ width: "30%", textAlign: "center", padding: "0 20px" }}>
+                <div className="usage-col-progress">
                   <div style={{ marginBottom: "8px", display: "flex", justifyContent: "space-between", fontSize: "12px", fontWeight: 600 }}>
                     <span style={{ color: isOverLimit ? "var(--danger)" : "var(--text-main)" }}>
                       {minsUsed}m used
@@ -312,7 +312,7 @@ export default function UsageLimit({ isAdminUnlocked, showUpgrade, onOpenModal }
                       {limitMins > 0 ? `${remainingMins}m left` : "Unlimited"}
                     </span>
                   </div>
-                  <div style={{ height: "8px", background: "#f1f5f9", borderRadius: "4px", overflow: "hidden" }}>
+                  <div style={{ height: "8px", background: "var(--bg-hover)", borderRadius: "4px", overflow: "hidden" }}>
                     <div 
                       style={{ 
                         height: "100%", 
@@ -325,26 +325,28 @@ export default function UsageLimit({ isAdminUnlocked, showUpgrade, onOpenModal }
                   </div>
                 </div>
 
-                <div style={{ width: "20%", textAlign: "center", display: "flex", justifyContent: "center" }}>
-                  <CustomSelect 
-                    value={item.limitMinutes} 
-                    onChange={(val) => updateLimit(index, val)}
-                    options={[
-                      { value: 0, label: "No Limit" },
-                      ...minuteSteps.map(m => ({ value: m, label: `${m} minutes` })),
-                      ...hourSteps.map(m => ({ value: m, label: `${m / 60} hours` }))
-                    ]}
-                  />
-                </div>
+                <div className="usage-controls-row">
+                  <div className="usage-col-limit">
+                    <CustomSelect 
+                      value={item.limitMinutes} 
+                      onChange={(val) => updateLimit(index, val)}
+                      options={[
+                        { value: 0, label: "No Limit" },
+                        ...minuteSteps.map(m => ({ value: m, label: `${m} minutes` })),
+                        ...hourSteps.map(m => ({ value: m, label: `${m / 60} hours` }))
+                      ]}
+                    />
+                  </div>
 
-                <div style={{ width: "15%", textAlign: "right" }}>
-                  <button 
-                    className="delete-btn" 
-                    onClick={() => deleteItem(index)}
-                    style={{ background: "#fee2e2", color: "#ef4444", width: "36px", height: "36px", borderRadius: "8px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
-                  >
-                    <i className="fas fa-trash"></i>
-                  </button>
+                  <div className="usage-col-actions">
+                    <button 
+                      className="delete-btn" 
+                      onClick={() => deleteItem(index)}
+                      style={{ background: "#fee2e2", color: "#ef4444", width: "36px", height: "36px", borderRadius: "8px", display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                    >
+                      <i className="fas fa-trash"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
             );

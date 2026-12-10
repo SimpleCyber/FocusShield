@@ -55,7 +55,7 @@ export default function Settings() {
 
   return (
     <section id="view-settings" className="view-section active">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "32px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "28px" }}>
         <div>
           <h1 className="page-title" style={{ margin: 0 }}>Settings</h1>
           <p style={{ color: "var(--text-muted)", fontSize: "14px", marginTop: "4px" }}>Configure your FocusShield preferences and extension behavior.</p>
@@ -78,7 +78,7 @@ export default function Settings() {
         </button>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(400px, 1fr))", gap: "24px" }}>
+      <div className="settings-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", gap: "20px" }}>
         
         {/* Global Controls */}
         <div className="settings-section card" style={{ padding: "24px", margin: 0 }}>
@@ -227,7 +227,7 @@ export default function Settings() {
       {showIncognitoModal && (
         <div className="modal-overlay active" style={{ zIndex: 10000 }} onClick={() => setShowIncognitoModal(false)}>
           <div 
-            className="card" 
+            className="card drawer-modal" 
             style={{ width: "500px", maxWidth: "90vw", margin: "auto", padding: "32px", textAlign: "center" }}
             onClick={(e) => e.stopPropagation()}
           >

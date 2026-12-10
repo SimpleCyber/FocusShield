@@ -104,7 +104,7 @@ export const PasswordPromptProvider = ({ children }: { children: ReactNode }) =>
       
       {isOpen && (
         <div 
-          className="modal-overlay active" 
+          className="modal-overlay confirm-modal-overlay active" 
           style={{ zIndex: 10000, cursor: "pointer" }}
           onClick={handleCancel}
         >

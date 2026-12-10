@@ -343,7 +343,22 @@ export default function ScheduleModal({ isOpen, onClose, isAdminUnlocked, showUp
         .days-selector {
           display: flex;
           justify-content: space-between;
+          flex-wrap: wrap;
           gap: 8px;
+        }
+        @media (max-width: 768px) {
+          .schedule-modal {
+            width: 100%;
+            border-radius: 20px 20px 0 0;
+            max-height: 88dvh;
+            overflow-y: auto;
+          }
+          .time-row {
+            flex-wrap: wrap;
+          }
+          .days-selector {
+            justify-content: center;
+          }
         }
         .day-btn {
           width: 44px;
