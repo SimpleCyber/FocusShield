@@ -1116,8 +1116,134 @@ input:checked + .slider:before {
     font-size: 14px;
 }
 
+.mobile-menu-btn,
+.mobile-close-btn,
+.sidebar-backdrop {
+    display: none;
+}
+
 @media (max-width: 900px) {
     .focus-grid {
         grid-template-columns: 1fr;
+    }
+
+    .mobile-menu-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        width: 36px;
+        height: 36px;
+        border-radius: 8px;
+        font-size: 16px;
+        cursor: pointer;
+        margin-right: auto;
+        flex-shrink: 0;
+    }
+
+    .mobile-close-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        border: none;
+        color: var(--text-muted);
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        font-size: 16px;
+        cursor: pointer;
+    }
+
+    .sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.5);
+        backdrop-filter: blur(2px);
+        z-index: 999;
+    }
+
+    .sidebar {
+        position: fixed;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        z-index: 1000;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+        box-shadow: 4px 0 24px rgba(0, 0, 0, 0.15);
+    }
+
+    .sidebar.open {
+        transform: translateX(0);
+    }
+
+    .header {
+        padding: 0 16px;
+        gap: 10px;
+    }
+
+    .ext-warning-banner span {
+        display: none;
+    }
+
+    .content-area {
+        padding: 20px 16px;
+    }
+
+    .insights-top-stats {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+
+    .insights-charts {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .grid-2col {
+        grid-template-columns: 1fr;
+    }
+
+    .add-modal {
+        width: 95vw;
+        height: 88dvh;
+    }
+
+    .limit-modal {
+        width: 95vw;
+        height: auto;
+        max-height: 90dvh;
+    }
+
+    .page-title {
+        font-size: 22px;
+    }
+}
+
+@media (max-width: 600px) {
+    .btn-premium.premium-element {
+        padding: 6px 12px;
+        font-size: 12px;
+    }
+
+    .modal-header,
+    .modal-body,
+    .modal-footer {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .modal-search-bar {
+        margin: 12px 16px;
+    }
+
+    .modal-tabs {
+        padding: 0 16px;
+        gap: 14px;
+        overflow-x: auto;
     }
 }

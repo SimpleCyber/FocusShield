@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import ExtensionActionBtn from "./ExtensionActionBtn";
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
@@ -26,9 +27,12 @@ export default function Navbar() {
           <a href="#features" onClick={() => setMobileMenuOpen(false)}>Features</a>
           <a href="#how-it-works" onClick={() => setMobileMenuOpen(false)}>How It Works</a>
           <a href="#privacy" onClick={() => setMobileMenuOpen(false)}>Privacy</a>
-          <a href="#" className="btn-chrome" id="cta-install-nav">
-            <i className="fab fa-chrome"></i> Add to Chrome
-          </a>
+          <ExtensionActionBtn
+            id="cta-install-nav"
+            installLabel="Add to Chrome"
+            loginLabel="Login"
+            onClick={() => setMobileMenuOpen(false)}
+          />
         </div>
 
         <button 

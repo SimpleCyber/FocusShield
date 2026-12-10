@@ -873,7 +873,21 @@ footer {
     
     .hero-actions {
         flex-direction: column;
-        align-items: center;
+        align-items: stretch;
+        width: 100%;
+        max-width: 340px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .hero-actions .btn-chrome,
+    .hero-actions .btn-outline-nav {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .section-title {
+        font-size: 1.85rem;
     }
 }
 
@@ -884,6 +898,11 @@ footer {
     
     .stats-grid {
         grid-template-columns: 1fr 1fr;
+        gap: 20px;
+    }
+
+    .container {
+        padding: 0 16px;
     }
 }
 

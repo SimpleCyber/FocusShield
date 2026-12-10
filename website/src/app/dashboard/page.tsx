@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../../lib/AuthContext";
-import { getData, setData, isExtensionAvailable } from "../../lib/extensionBridge";
+import { getData, setData, isExtensionAvailable, detectExtension } from "../../lib/extensionBridge";
 import Sidebar from "../../components/dashboard/Sidebar";
 import BlockSites from "../../components/dashboard/BlockSites";
 import UsageLimit from "../../components/dashboard/UsageLimit";
@@ -54,6 +54,7 @@ export default function DashboardPage() {
   // Refresh key to force re-render of child components after modal saves
   const [refreshKey, setRefreshKey] = useState(0);
   const [showProfileDetails, setShowProfileDetails] = useState(false);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   // Auth gate
   useEffect(() => {
@@ -77,7 +78,8 @@ export default function DashboardPage() {
         setUserPlan(userDoc.data().plan || "free");
       }
       
-      setExtensionConnected(isExtensionAvailable());
+      const detected = await detectExtension(600);
+      setExtensionConnected(detected);
     } catch (e) {
       console.error("Initialization failed", e);
     } finally {
@@ -214,6 +216,8 @@ export default function DashboardPage() {
           isAdminUnlocked={isUnlimited}
           isBlockingEnabled={focusData.isBlockingEnabled}
           onBlockingToggle={handleBlockingToggle}
+          isOpen={mobileSidebarOpen}
+          onClose={() => setMobileSidebarOpen(false)}
           featureFlags={featureFlags}
           user={user}
           userInitial={userInitial}
@@ -222,9 +226,16 @@ export default function DashboardPage() {
 
         <div className="main-wrapper">
         <header className="header">
+          <button
+            className="mobile-menu-btn"
+            onClick={() => setMobileSidebarOpen(true)}
+            aria-label="Open menu"
+          >
+            <i className="fas fa-bars"></i>
+          </button>
           {!extensionConnected && (
-            <div style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: "8px", color: "var(--danger)", fontSize: "13px", fontWeight: 600 }}>
-              <i className="fas fa-exclamation-triangle"></i> Extension not detected — install FocusShield to sync data
+            <div className="ext-warning-banner" style={{ marginRight: "auto", display: "flex", alignItems: "center", gap: "8px", color: "var(--danger)", fontSize: "13px", fontWeight: 600 }}>
+              <i className="fas fa-exclamation-triangle"></i> <span>Extension not detected — install FocusShield to sync data</span>
             </div>
           )}
           

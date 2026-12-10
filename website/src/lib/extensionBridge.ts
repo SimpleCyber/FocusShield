@@ -16,7 +16,46 @@ export interface FocusSession {
  * but actual availability is determined by timeout on requests.
  */
 export function isExtensionAvailable(): boolean {
-  return typeof window !== "undefined";
+  if (typeof window === "undefined") return false;
+  return document.documentElement.getAttribute("data-focusshield-installed") === "true";
+}
+
+/**
+ * Actively detect if the FocusShield Chrome extension is installed on this browser.
+ * Checks DOM attribute first (instant), then falls back to postMessage ping.
+ */
+export function detectExtension(timeoutMs = 500): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") {
+      resolve(false);
+      return;
+    }
+
+    if (document.documentElement.getAttribute("data-focusshield-installed") === "true") {
+      resolve(true);
+      return;
+    }
+
+    let settled = false;
+    const listener = (event: MessageEvent) => {
+      if (event.source !== window) return;
+      if (event.data && event.data.type === "FOCUS_SHIELD_PONG") {
+        settled = true;
+        window.removeEventListener("message", listener);
+        resolve(true);
+      }
+    };
+
+    window.addEventListener("message", listener);
+    window.postMessage({ type: "FOCUS_SHIELD_PING" }, "*");
+
+    setTimeout(() => {
+      if (!settled) {
+        window.removeEventListener("message", listener);
+        resolve(document.documentElement.getAttribute("data-focusshield-installed") === "true");
+      }
+    }, timeoutMs);
+  });
 }
 
 /**
@@ -187,6 +226,26 @@ export function openExtensionSettings(): void {
     type: "FOCUS_SHIELD_SYNC", 
     payload: { action: "OPEN_EXT_SETTINGS" } 
   }, "*");
+}
+
+export function flushTracking(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof window === "undefined") {
+      resolve();
+      return;
+    }
+    const actionType = "FLUSH_TRACKING_" + Date.now() + Math.random();
+    const listener = (event: MessageEvent) => {
+      if (event.source !== window) return;
+      if (event.data?.type === "FOCUS_SHIELD_SYNC_RESPONSE" && event.data.actionType === actionType) {
+        window.removeEventListener("message", listener);
+        resolve();
+      }
+    };
+    window.addEventListener("message", listener);
+    window.postMessage({ type: "FOCUS_SHIELD_SYNC", actionType, payload: { action: "FLUSH_TRACKING" } }, "*");
+    setTimeout(() => { window.removeEventListener("message", listener); resolve(); }, 1500);
+  });
 }
 
 export interface ChecklistItem {

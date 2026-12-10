@@ -1110,10 +1110,11 @@ function createSandglassTimer(blockData = {}, settings = {}) {
             container.style.transition = "opacity 0.8s ease";
             setTimeout(() => {
               container.remove();
+              setPageMediaBlocked(false);
               // Resume videos
-              document.querySelectorAll("video").forEach((v) => {
+              document.querySelectorAll("video, audio").forEach((v) => {
                 v.muted = false;
-                v.play();
+                if (v.tagName === "VIDEO") v.play().catch(() => {});
               });
             }, 800);
           }, 1000);
@@ -1149,9 +1150,47 @@ function createSandglassTimer(blockData = {}, settings = {}) {
   };
 }
 
+// Essential & Auth URL allowlist — NEVER block FocusShield itself or Google Sign-In
+function isProtectedEssentialUrl(rawUrl) {
+  try {
+    const lower = rawUrl.toLowerCase();
+    if (
+      lower.startsWith('chrome://') ||
+      lower.startsWith('chrome-extension://') ||
+      lower.startsWith('about:')
+    ) {
+      return true;
+    }
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    const protectedHosts = [
+      'focusshield.vercel.app',
+      'localhost',
+      '127.0.0.1',
+      'accounts.google.com',
+      'accounts.youtube.com',
+      'oauth2.googleapis.com',
+      'apis.google.com',
+    ];
+    if (protectedHosts.some((h) => host === h || host.endsWith('.' + h))) {
+      return true;
+    }
+    if (parsed.pathname.includes('/__/auth/')) {
+      return true;
+    }
+    return false;
+  } catch (e) {
+    return false;
+  }
+}
+
 // Function to check if this is a blocked URL
 async function isBlockedUrl() {
   const url = window.location.href.toLowerCase();
+  if (isProtectedEssentialUrl(window.location.href)) {
+    return { blocked: false };
+  }
+
   const settings = await getSettings();
   
   // 1. Focus Mode Logic
@@ -1160,15 +1199,8 @@ async function isBlockedUrl() {
     // During Focus Mode: Only allow Whitelisted sites
     const whitelist = settings.focusWhitelist || [];
     const isWhitelisted = whitelist.some(site => url.includes(site.toLowerCase()));
-    
-    // Always allow the dashboard and essential domains
-    const isEssential = url.includes('localhost') || 
-                        url.includes('127.0.0.1') || 
-                        url.includes('focus-shield.vercel.app') ||
-                        url.startsWith('chrome://') ||
-                        url.startsWith('about:');
 
-    if (!isWhitelisted && !isEssential) {
+    if (!isWhitelisted) {
       return { blocked: true, reason: 'focus_mode' };
     }
     return { blocked: false };
@@ -1301,16 +1333,6 @@ async function isBlockedUrl() {
   
   if (settings.isWhitelistMode) {
     // Whitelist mode: block if NOT in list
-    // Allow blank/new tabs and the Dashboard itself
-    if (
-      url.startsWith('chrome://') || 
-      url.startsWith('about:') || 
-      url.startsWith('chrome-extension://') ||
-      url.includes('localhost') ||
-      url.includes('127.0.0.1') ||
-      url.includes('focus-shield.vercel.app')
-    ) return { blocked: false };
-    
     if (!isBlocked) {
       return { blocked: true, reason: 'whitelist' };
     }
@@ -1335,9 +1357,14 @@ async function recordBlockedAttempt(reason, category) {
   const stats = data[statsKey] || { blockedAttempts: 0, blockedCategories: {} };
   
   stats.blockedAttempts = (stats.blockedAttempts || 0) + 1;
-  if (category) {
-    stats.blockedCategories[category] = (stats.blockedCategories[category] || 0) + 1;
-  }
+  const resolvedCategory = category || (
+    reason === 'focus_mode' ? 'Focus Mode' :
+    reason === 'keyword' ? 'Keyword' :
+    reason === 'usage_limit' ? 'Usage Limit' :
+    reason === 'whitelist' ? 'Whitelist' :
+    'Custom Sites'
+  );
+  stats.blockedCategories[resolvedCategory] = (stats.blockedCategories[resolvedCategory] || 0) + 1;
   
   await chrome.storage.local.set({ [statsKey]: stats });
 }
@@ -1438,6 +1465,55 @@ function updateBlockPageUI(container, settings) {
   }
 }
 
+let isMediaBlocked = false;
+let mediaPlayGuardAttached = false;
+
+function enforceMediaSilence() {
+  if (!isMediaBlocked) return;
+  document.querySelectorAll("video, audio").forEach((el) => {
+    try {
+      el.muted = true;
+      if (!el.paused) el.pause();
+    } catch (e) {}
+  });
+}
+
+function setPageMediaBlocked(shouldMute) {
+  isMediaBlocked = shouldMute;
+  try {
+    if (chrome.runtime && chrome.runtime.id) {
+      chrome.runtime.sendMessage({ action: "MUTE_TAB", muted: shouldMute }, () => {
+        void chrome.runtime.lastError;
+      });
+    }
+  } catch (e) {}
+
+  if (shouldMute) {
+    enforceMediaSilence();
+    if (!mediaPlayGuardAttached) {
+      mediaPlayGuardAttached = true;
+      document.addEventListener(
+        "play",
+        (e) => {
+          if (isMediaBlocked && e.target && (e.target.tagName === "VIDEO" || e.target.tagName === "AUDIO")) {
+            try {
+              e.target.muted = true;
+              e.target.pause();
+            } catch (err) {}
+          }
+        },
+        true
+      );
+    }
+  } else {
+    document.querySelectorAll("video, audio").forEach((el) => {
+      try {
+        el.muted = false;
+      } catch (e) {}
+    });
+  }
+}
+
 // Main function to manage viewing and apply timer
 async function manageViewing() {
   const result = await isBlockedUrl();
@@ -1445,17 +1521,19 @@ async function manageViewing() {
   const settings = await getSettings();
 
   if (result.blocked) {
+    setPageMediaBlocked(true);
     if (!existingBlocker) {
-      // Pause all videos immediately
-      document.querySelectorAll("video").forEach(v => v.pause());
       createSandglassTimer(result, settings);
       recordBlockedAttempt(result.reason, result.category);
     } else {
       // Update existing UI in real-time
       updateBlockPageUI(existingBlocker, settings);
     }
-  } else if (existingBlocker) {
-    existingBlocker.remove();
+  } else {
+    if (isMediaBlocked) setPageMediaBlocked(false);
+    if (existingBlocker) {
+      existingBlocker.remove();
+    }
   }
 }
 
@@ -1489,9 +1567,26 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // Initial check
 manageViewing();
 
+// Mark page so FocusShield website can instantly detect extension installation
+try {
+  document.documentElement.setAttribute("data-focusshield-installed", "true");
+} catch (e) {}
+
 // Add communication bridge for Next.js Website Dashboard
 window.addEventListener("message", (event) => {
   if (event.source !== window) return;
+
+  if (event.data && event.data.type === "FOCUS_SHIELD_PING") {
+    window.postMessage(
+      {
+        type: "FOCUS_SHIELD_PONG",
+        version: chrome.runtime?.getManifest?.()?.version || "1.3.3",
+      },
+      "*"
+    );
+    return;
+  }
+
   if (event.data && event.data.type === "FOCUS_SHIELD_SYNC") {
     // Forward the message to the background script
     try {

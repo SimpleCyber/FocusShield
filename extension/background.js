@@ -61,46 +61,59 @@ const handleMessage = function (request, sender, sendResponse) {
     chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
     sendResponse({ success: true });
     return true;
+  } else if (request.action === "FLUSH_TRACKING") {
+    hydrateTrackingState()
+      .then(() => commitTime())
+      .then(() => sendResponse({ success: true }))
+      .catch(() => sendResponse({ success: false }));
+    return true;
+  } else if (request.action === "MUTE_TAB") {
+    if (sender && sender.tab && sender.tab.id) {
+      chrome.tabs.update(sender.tab.id, { muted: !!request.muted }, () => {
+        if (chrome.runtime.lastError) {
+          sendResponse({ success: false });
+        } else {
+          sendResponse({ success: true });
+        }
+      });
+      return true;
+    }
+    sendResponse({ success: false });
+    return true;
   }
 };
 
 chrome.runtime.onMessageExternal.addListener(handleMessage);
 chrome.runtime.onMessage.addListener(handleMessage);
 
-// Time Tracking Logic for Insights
-// These in-memory variables are backed by chrome.storage.local to survive MV3 service worker restarts
+// ============================================================================
+// MV3 Timestamp-Based Delta Time Tracking (Hydration-Safe)
+// ============================================================================
 let activeDomain = null;
-let lastSwitchTime = Date.now();
+let activeTabId = null;
+let startTime = null;
 let isIdle = false;
+let hydrationPromise = null;
 
-// Increased from 60s to 300s (5 minutes) so that watching videos, reading articles,
-// or any passive browsing is properly tracked as active time
+// 5 minutes idle threshold so passive reading / video watching is tracked accurately
 chrome.idle.setDetectionInterval(300);
 
-// Restore tracking state from storage on service worker startup
-chrome.storage.local.get(["_trackingState"], (result) => {
-  const state = result._trackingState;
-  if (state) {
-    activeDomain = state.activeDomain || null;
-    lastSwitchTime = state.lastSwitchTime || Date.now();
-    isIdle = state.isIdle || false;
-  }
-  // Always re-query the active tab on startup to ensure we're tracking
-  handleTabSwitch();
-});
-
-function saveTrackingState() {
-  chrome.storage.local.set({
-    _trackingState: { activeDomain, lastSwitchTime, isIdle },
-  });
-}
-
-function getTodayKey() {
+function getTodayKey(offsetDays = 0) {
   const d = new Date();
+  if (offsetDays) d.setDate(d.getDate() - offsetDays);
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `insights_${year}-${month}-${day}`;
+}
+
+function getStatsKey(offsetDays = 0) {
+  const d = new Date();
+  if (offsetDays) d.setDate(d.getDate() - offsetDays);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `stats_${year}-${month}-${day}`;
 }
 
 function extractDomain(urlStr) {
@@ -113,109 +126,223 @@ function extractDomain(urlStr) {
   }
 }
 
-// Max seconds to record in a single interval.
-// Prevents inflated values when the service worker was asleep for a long time.
-const MAX_RECORD_INTERVAL_SECS = 60;
+async function saveTrackingState() {
+  await chrome.storage.local.set({
+    _trackingState: { activeTabId, activeDomain, startTime, isIdle },
+  });
+}
 
-async function recordTime() {
-  if (!activeDomain || isIdle) return;
+function hydrateTrackingState() {
+  if (!hydrationPromise) {
+    hydrationPromise = chrome.storage.local
+      .get(["_trackingState"])
+      .then(async (result) => {
+        const state = result._trackingState;
+        if (state) {
+          activeTabId = state.activeTabId || null;
+          activeDomain = state.activeDomain || null;
+          startTime = state.startTime || null;
+          isIdle = !!state.isIdle;
+        }
+        // If we don't have an activeDomain yet, query the current active tab
+        if (!activeDomain && !isIdle) {
+          try {
+            const [tab] = await chrome.tabs.query({
+              active: true,
+              lastFocusedWindow: true,
+            });
+            if (tab && tab.url) {
+              activeTabId = tab.id;
+              activeDomain = extractDomain(tab.url);
+              startTime = startTime || Date.now();
+              await saveTrackingState();
+            }
+          } catch (e) {
+            // ignore
+          }
+        }
+      });
+  }
+  return hydrationPromise;
+}
+
+// Hydrate immediately on worker startup
+hydrateTrackingState();
+
+const MAX_IDLE_CAP_SECS = 300;
+
+async function commitTime() {
+  if (!activeDomain || !startTime || isIdle) return;
 
   const now = Date.now();
-  let timeSpentSecs = Math.floor((now - lastSwitchTime) / 1000);
+  let elapsedSecs = Math.floor((now - startTime) / 1000);
+  if (elapsedSecs < 1) return;
 
-  // Cap at MAX_RECORD_INTERVAL_SECS to avoid counting service worker sleep time
-  timeSpentSecs = Math.min(timeSpentSecs, MAX_RECORD_INTERVAL_SECS);
+  // Cap single interval at idle detection limit to prevent sleep/crash inflation
+  elapsedSecs = Math.min(elapsedSecs, MAX_IDLE_CAP_SECS);
 
-  if (timeSpentSecs > 0) {
-    const key = getTodayKey();
-    const data = await chrome.storage.local.get([key]);
-    const dayData = data[key] || {};
+  const key = getTodayKey();
+  const data = await chrome.storage.local.get([key]);
+  const dayData = data[key] || {};
+  dayData[activeDomain] = (dayData[activeDomain] || 0) + elapsedSecs;
+  await chrome.storage.local.set({ [key]: dayData });
 
-    dayData[activeDomain] = (dayData[activeDomain] || 0) + timeSpentSecs;
-
-    await chrome.storage.local.set({ [key]: dayData });
-  }
-
-  lastSwitchTime = now;
-  saveTrackingState();
+  startTime = now;
+  await saveTrackingState();
 }
 
-async function handleTabSwitch() {
-  await recordTime();
+async function handleTabSwitch(explicitTabId = null) {
+  await hydrateTrackingState();
+  await commitTime();
 
   try {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      lastFocusedWindow: true,
-    });
-    if (tab && tab.url) {
-      activeDomain = extractDomain(tab.url);
+    let tab = null;
+    if (explicitTabId) {
+      tab = await chrome.tabs.get(explicitTabId);
     } else {
+      const [queried] = await chrome.tabs.query({
+        active: true,
+        lastFocusedWindow: true,
+      });
+      tab = queried;
+    }
+
+    if (tab && tab.url) {
+      activeTabId = tab.id;
+      activeDomain = extractDomain(tab.url);
+      startTime = activeDomain ? Date.now() : null;
+    } else {
+      activeTabId = null;
       activeDomain = null;
+      startTime = null;
     }
   } catch (e) {
+    activeTabId = null;
     activeDomain = null;
+    startTime = null;
   }
 
-  lastSwitchTime = Date.now();
-  saveTrackingState();
+  await saveTrackingState();
 }
 
-// Listeners for active tab changes
-chrome.tabs.onActivated.addListener(handleTabSwitch);
+// Listeners for active tab changes (top-level synchronous registration)
+chrome.tabs.onActivated.addListener((activeInfo) => {
+  handleTabSwitch(activeInfo.tabId);
+});
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (tab.active && changeInfo.url) {
-    handleTabSwitch();
+    handleTabSwitch(tabId);
   }
 });
 
-chrome.windows.onFocusChanged.addListener((windowId) => {
+chrome.windows.onFocusChanged.addListener(async (windowId) => {
+  await hydrateTrackingState();
   if (windowId === chrome.windows.WINDOW_ID_NONE) {
-    // Lost focus completely
-    recordTime().then(() => {
-      activeDomain = null;
-      saveTrackingState();
-    });
+    await commitTime();
+    activeTabId = null;
+    activeDomain = null;
+    startTime = null;
+    await saveTrackingState();
   } else {
-    handleTabSwitch();
-  }
-});
-
-chrome.idle.onStateChanged.addListener((newState) => {
-  if (newState === "active") {
-    isIdle = false;
-    lastSwitchTime = Date.now(); // Reset time so we don't count the idle period
-    handleTabSwitch();
-  } else {
-    recordTime();
-    isIdle = true;
-    saveTrackingState();
-  }
-});
-
-// Periodic save every 10 seconds
-chrome.alarms.create("saveTimeAlarm", { periodInMinutes: 0.2 });
-// Periodic cloud sync every 30 seconds to keep extension data fresh
-chrome.alarms.create("cloudSyncAlarm", { periodInMinutes: 0.5 });
-chrome.alarms.onAlarm.addListener((alarm) => {
-  if (alarm.name === "saveTimeAlarm") {
-    // Re-query the active tab on every tick to recover from service worker restarts
-    // where activeDomain might have been lost despite storage persistence
-    if (!activeDomain && !isIdle) {
-      handleTabSwitch();
-    } else {
-      recordTime();
+    try {
+      const [tab] = await chrome.tabs.query({ active: true, windowId });
+      await handleTabSwitch(tab ? tab.id : null);
+    } catch (e) {
+      await handleTabSwitch();
     }
   }
-  if (alarm.name === "cloudSyncAlarm") refreshFromCloud();
 });
+
+chrome.idle.onStateChanged.addListener(async (newState) => {
+  await hydrateTrackingState();
+  if (newState === "active") {
+    isIdle = false;
+    startTime = Date.now();
+    await handleTabSwitch();
+  } else {
+    await commitTime();
+    isIdle = true;
+    startTime = null;
+    await saveTrackingState();
+  }
+});
+
+// MV3-safe periodic alarm (1 minute minimum in packed extensions)
+chrome.alarms.create("saveTimeAlarm", { periodInMinutes: 1 });
+chrome.alarms.create("cloudSyncAlarm", { periodInMinutes: 1 });
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  if (alarm.name === "saveTimeAlarm") {
+    await hydrateTrackingState();
+    if (!activeDomain && !isIdle) {
+      await handleTabSwitch();
+    } else {
+      await commitTime();
+    }
+  }
+  if (alarm.name === "cloudSyncAlarm") {
+    await refreshFromCloud();
+    await syncInsightsToCloud();
+  }
+});
+
+async function syncInsightsToCloud() {
+  try {
+    const authRes = await chrome.storage.local.get(["authUser"]);
+    const uid = authRes.authUser?.uid;
+    if (!uid) return;
+
+    const insightKeys = [];
+    const statsKeys = [];
+    for (let i = 0; i < 30; i++) {
+      insightKeys.push(getTodayKey(i));
+      statsKeys.push(getStatsKey(i));
+    }
+
+    const allData = await chrome.storage.local.get([...insightKeys, ...statsKeys]);
+    const insightsData = {};
+    const statsData = {};
+
+    insightKeys.forEach((k) => {
+      if (allData[k] && Object.keys(allData[k]).length > 0) {
+        insightsData[k] = allData[k];
+      }
+    });
+    statsKeys.forEach((k) => {
+      if (allData[k]) {
+        statsData[k] = allData[k];
+      }
+    });
+
+    if (
+      Object.keys(insightsData).length === 0 &&
+      Object.keys(statsData).length === 0
+    ) {
+      return;
+    }
+
+    await fetch("https://focusshield.vercel.app/api/sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ uid, insightsData, statsData }),
+    });
+  } catch (err) {
+    console.error("Insights Cloud Sync Failed:", err);
+  }
+}
 
 // Broadcast changes to Website Dashboard
 let cloudSyncTimeout = null;
+let insightsSyncTimeout = null;
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
+
+  const changedKeys = Object.keys(changes);
+  const hasInsightsChange = changedKeys.some(
+    (k) => k.startsWith("insights_") || k.startsWith("stats_")
+  );
 
   // Relevant keys for the dashboard
   const syncKeys = [
@@ -234,16 +361,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
     "ext_focusMode",
     "ext_insights",
   ];
-  const hasSyncChange = Object.keys(changes).some((key) =>
-    syncKeys.includes(key),
-  );
+  const hasSyncChange = changedKeys.some((key) => syncKeys.includes(key));
 
-  if (hasSyncChange) {
+  if (hasSyncChange || hasInsightsChange) {
     chrome.storage.local.get([...syncKeys, "authUser"], (data) => {
       const uid = data.authUser?.uid;
 
       // 1. Sync to Website Tabs (Local)
-    chrome.tabs.query(
+      chrome.tabs.query(
         { url: ["*://localhost/*", "*://focusshield.vercel.app/*"] },
         (tabs) => {
           tabs.forEach((tab) => {
@@ -256,15 +381,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
                     "*",
                   );
                 },
-                args: [data],
+                args: [hasSyncChange ? data : {}],
               })
               .catch(() => {});
           });
         },
       );
 
-      // 2. Sync to Firestore (Cloud) via Next.js API
-      if (uid) {
+      // 2. Sync config to Firestore (Cloud) via Next.js API
+      if (uid && hasSyncChange) {
         const config = {};
         syncKeys.forEach((k) => {
           if (data[k] !== undefined) config[k] = data[k];
@@ -281,6 +406,14 @@ chrome.storage.onChanged.addListener((changes, area) => {
             .then((res) => console.log("Cloud Sync Success:", res))
             .catch((err) => console.error("Cloud Sync Failed:", err));
         }, 2000);
+      }
+
+      // 3. Debounced Insights/Stats sync to Firestore
+      if (uid && hasInsightsChange) {
+        if (insightsSyncTimeout) clearTimeout(insightsSyncTimeout);
+        insightsSyncTimeout = setTimeout(() => {
+          syncInsightsToCloud();
+        }, 5000);
       }
     });
   }
@@ -321,15 +454,18 @@ async function refreshFromCloud() {
     syncKeys.forEach((key) => {
       if (config[key] !== undefined) {
         // Don't overwrite focusSession here — handle it separately below
-        if (key === 'focusSession') return;
+        if (key === "focusSession") return;
         toStore[key] = config[key];
       }
     });
 
     // Only sync focusSession from cloud if NO local session is actively running
-    const localData = await chrome.storage.local.get(['focusSession']);
+    const localData = await chrome.storage.local.get(["focusSession"]);
     const localSession = localData.focusSession;
-    if (config.focusSession !== undefined && (!localSession || !localSession.active)) {
+    if (
+      config.focusSession !== undefined &&
+      (!localSession || !localSession.active)
+    ) {
       toStore.focusSession = config.focusSession;
     }
 
@@ -426,7 +562,6 @@ function startFocusInterval() {
 
     if (timeLeft <= 0) {
       stopFocusInterval();
-      // Optional: Notification
       chrome.notifications.create({
         type: "basic",
         iconUrl: "icon.png",

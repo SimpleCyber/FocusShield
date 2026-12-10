@@ -9,6 +9,8 @@ interface SidebarProps {
   isAdminUnlocked: boolean;
   isBlockingEnabled: boolean;
   onBlockingToggle: (enabled: boolean) => void;
+  isOpen?: boolean;
+  onClose?: () => void;
   featureFlags?: {
     usageLimit: boolean;
     insights: boolean;
@@ -35,6 +37,8 @@ export default function Sidebar({
   isAdminUnlocked,
   isBlockingEnabled,
   onBlockingToggle,
+  isOpen = false,
+  onClose,
   featureFlags,
   user,
   userInitial,
@@ -81,18 +85,36 @@ export default function Sidebar({
     { id: "view-privacy", icon: "fa-info-circle", label: "About", visible: featureFlags?.aboutBlocking !== false },
   ].filter(item => item.visible);
 
+  const handleNav = (id: string) => {
+    onNavigate(id);
+    if (onClose) onClose();
+  };
+
   return (
-    <aside className="sidebar">
-      <div className="brand">
-        <i className="fas fa-shield-alt"></i> FocusShield
-      </div>
+    <>
+      {isOpen && <div className="sidebar-backdrop" onClick={onClose}></div>}
+      <aside className={`sidebar ${isOpen ? "open" : ""}`}>
+        <div className="brand" style={{ justifyContent: "space-between" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <i className="fas fa-shield-alt"></i> FocusShield
+          </div>
+          {onClose && (
+            <button
+              className="mobile-close-btn"
+              onClick={onClose}
+              aria-label="Close sidebar"
+            >
+              <i className="fas fa-times"></i>
+            </button>
+          )}
+        </div>
 
       <nav className="nav-menu">
         {navItems.map((item) => (
           <a
             key={item.id}
             className={`nav-item ${activeView === item.id ? "active" : ""}`}
-            onClick={() => onNavigate(item.id)}
+            onClick={() => handleNav(item.id)}
           >
             <i className={`fas ${item.icon}`}></i> {item.label}
           </a>
@@ -110,7 +132,7 @@ export default function Sidebar({
                 : undefined
             }
             onClick={() => {
-              if (isAdminUnlocked) onNavigate(item.id);
+              if (isAdminUnlocked) handleNav(item.id);
             }}
           >
             <i className={`fas ${item.icon}`}></i> {item.label}
@@ -128,7 +150,7 @@ export default function Sidebar({
           <a
             key={item.id}
             className={`nav-item ${activeView === item.id ? "active" : ""}`}
-            onClick={() => onNavigate(item.id)}
+            onClick={() => handleNav(item.id)}
           >
             <i className={`fas ${item.icon}`}></i> {item.label}
           </a>
@@ -318,5 +340,6 @@ export default function Sidebar({
         }
       `}</style>
     </aside>
+    </>
   );
 }

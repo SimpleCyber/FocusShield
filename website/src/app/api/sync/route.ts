@@ -11,11 +11,16 @@ export async function GET(request: Request) {
     }
 
     const userDoc = await adminDb.collection("users").doc(uid).get();
-    if (!userDoc.exists || !userDoc.data()?.config) {
-      return NextResponse.json({ config: null });
+    if (!userDoc.exists) {
+      return NextResponse.json({ config: null, insightsData: {}, statsData: {} });
     }
 
-    return NextResponse.json({ config: userDoc.data()?.config });
+    const data = userDoc.data();
+    return NextResponse.json({
+      config: data?.config || null,
+      insightsData: data?.insightsData || {},
+      statsData: data?.statsData || {},
+    });
   } catch (err: any) {
     console.error("API Sync GET Error:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -24,20 +29,30 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { uid, config } = await request.json();
+    const { uid, config, insightsData, statsData } = await request.json();
 
-    if (!uid || !config) {
-      return NextResponse.json({ error: "Missing uid or config" }, { status: 400 });
+    if (!uid || (!config && !insightsData && !statsData)) {
+      return NextResponse.json({ error: "Missing uid or payload" }, { status: 400 });
+    }
+
+    const updatePayload: Record<string, unknown> = {};
+    if (config) {
+      updatePayload.config = { ...config, lastSynced: Date.now() };
+    }
+    if (insightsData && typeof insightsData === "object") {
+      updatePayload.insightsData = insightsData;
+    }
+    if (statsData && typeof statsData === "object") {
+      updatePayload.statsData = statsData;
     }
 
     // Update Firestore
-    await adminDb.collection("users").doc(uid).set({
-      config: { ...config, lastSynced: Date.now() }
-    }, { merge: true });
+    await adminDb.collection("users").doc(uid).set(updatePayload, { merge: true });
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : "Unknown error";
     console.error("API Sync Error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

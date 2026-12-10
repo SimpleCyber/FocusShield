@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import ExtensionActionBtn from "./ExtensionActionBtn";
 
 export default function Hero() {
   return (
@@ -18,9 +19,11 @@ export default function Hero() {
         </p>
         
         <div className="hero-actions">
-          <a href="#" className="btn-chrome" id="cta-install-hero">
-            <i className="fab fa-chrome"></i> Install FocusShield — It's Free
-          </a>
+          <ExtensionActionBtn
+            id="cta-install-hero"
+            installLabel="Install FocusShield — It's Free"
+            loginLabel="Login to Dashboard"
+          />
           <a href="#features" className="btn-outline-nav">
             <i className="fas fa-arrow-down"></i> See Features
           </a>

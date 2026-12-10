@@ -51,7 +51,7 @@ export default function BlockSites({ isAdminUnlocked, showUpgrade, onOpenModal }
 
   return (
     <section id="view-block-sites" className="view-section active">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px", marginBottom: "16px" }}>
         <div>
           <h1 className="page-title">Block List</h1>
           <p className="page-desc">Block sites permanently or by schedule</p>

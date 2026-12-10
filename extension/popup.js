@@ -96,6 +96,18 @@ async function initBlockSites() {
       currentDomain = hostname;
       domainDisplay.textContent = currentDomain;
 
+      if (
+        hostname === "focusshield.vercel.app" ||
+        hostname.endsWith(".focusshield.vercel.app") ||
+        hostname === "localhost" ||
+        hostname === "127.0.0.1"
+      ) {
+        btnBlockSite.disabled = true;
+        btnBlockSite.style.opacity = "0.5";
+        btnBlockSite.textContent = "Cannot block FocusShield";
+        return;
+      }
+
       const iconWrapper = document.querySelector(".site-icon-wrapper");
       if (iconWrapper) {
         iconWrapper.innerHTML = `<img src="https://www.google.com/s2/favicons?domain=${hostname}&sz=64" style="width: 32px; height: 32px; border-radius: 8px;" onerror="this.src='icon.png'">`;
@@ -160,6 +172,16 @@ async function initBlockSites() {
 
 function blockSite(domain, currentList) {
   if (!domain) return;
+  const normalized = domain.toLowerCase().replace(/^www\./, "");
+  if (
+    normalized === "focusshield.vercel.app" ||
+    normalized.endsWith(".focusshield.vercel.app") ||
+    normalized === "localhost" ||
+    normalized === "127.0.0.1"
+  ) {
+    alert("FocusShield cannot be blocked.");
+    return;
+  }
 
   // Safety check for limits
   chrome.storage.local.get(["authUser"], (result) => {

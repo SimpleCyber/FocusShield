@@ -23,8 +23,29 @@ export default function AddBlockModal({ isOpen, mode, isAdminUnlocked, onClose, 
   const [activeTab, setActiveTab] = useState<"all" | "websites" | "keywords" | "categories">("all");
   const [showLimitModal, setShowLimitModal] = useState(false);
   const [limitModalData, setLimitModalData] = useState({ title: "", message: "" });
+  const [protectedError, setProtectedError] = useState("");
+
+  const isProtectedSite = (raw: string) => {
+    const clean = raw
+      .trim()
+      .toLowerCase()
+      .replace(/^(https?:\/\/)?(www\.)?/, "")
+      .split("/")[0]
+      .split(":")[0];
+    return (
+      clean === "focusshield.vercel.app" ||
+      clean.endsWith(".focusshield.vercel.app") ||
+      clean === "localhost" ||
+      clean === "127.0.0.1"
+    );
+  };
 
   const toggleSite = (site: string) => {
+    if (isProtectedSite(site)) {
+      setProtectedError("FocusShield (focusshield.vercel.app) cannot be blocked or limited.");
+      return;
+    }
+    setProtectedError("");
     setSelectedSites((prev) => {
       const next = new Set(prev);
       if (next.has(site)) next.delete(site); else next.add(site);
@@ -51,6 +72,11 @@ export default function AddBlockModal({ isOpen, mode, isAdminUnlocked, onClose, 
       } else {
         const site = text.replace(/^(https?:\/\/)?(www\.)?/, "").replace(/\/+$/, "");
         if (site) {
+          if (isProtectedSite(site)) {
+            setProtectedError("FocusShield (focusshield.vercel.app) cannot be blocked or limited.");
+            return;
+          }
+          setProtectedError("");
           setSelectedSites((prev) => new Set(prev).add(site));
           setSearchText("");
         }
@@ -156,7 +182,7 @@ export default function AddBlockModal({ isOpen, mode, isAdminUnlocked, onClose, 
   if (filter && !displaySites.find(s => s.name === filter)) {
     // Basic domain extraction for display
     const customSite = filter.replace(/^(https?:\/\/)?(www\.)?/, "").replace(/\/+$/, "");
-    if (customSite) {
+    if (customSite && !isProtectedSite(customSite)) {
       displaySites = [{ name: customSite, icon: customSite }, ...displaySites];
     }
   }
@@ -195,10 +221,19 @@ export default function AddBlockModal({ isOpen, mode, isAdminUnlocked, onClose, 
             className="modal-search-input"
             placeholder="Type here website, category or keyword (Press Enter to add custom)"
             value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
+            onChange={(e) => {
+              setSearchText(e.target.value);
+              if (protectedError) setProtectedError("");
+            }}
             onKeyDown={handleSearchEnter}
           />
         </div>
+        {protectedError && (
+          <div style={{ margin: "0 24px 8px", padding: "8px 12px", borderRadius: "8px", background: "rgba(239, 68, 68, 0.1)", color: "var(--danger)", fontSize: "13px", fontWeight: 600 }}>
+            <i className="fas fa-shield-alt" style={{ marginRight: "6px" }}></i>
+            {protectedError}
+          </div>
+        )}
 
         <div className="modal-tabs">
           <div className={`modal-tab ${activeTab === "all" ? "active" : ""}`} onClick={() => setActiveTab("all")}>All</div>
